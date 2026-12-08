@@ -1,0 +1,9 @@
+const V='atalaya-v6',CORE=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','ambiente.mp3','lluvia.mp3','viento.mp3','trueno.mp3'];
+self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>Promise.all(CORE.map(u=>c.add(u).catch(()=>{})))).then(()=>self.skipWaiting()))});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!=V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
+async function rango(req,res){const b=await res.arrayBuffer(),m=/bytes=(\d*)-(\d*)/.exec(req.headers.get('range')||'');if(!m)return res;const s=m[1]?+m[1]:0,e=Math.min(m[2]?+m[2]:b.byteLength-1,b.byteLength-1);return new Response(b.slice(s,e+1),{status:206,statusText:'Partial Content',headers:{'Content-Type':res.headers.get('Content-Type')||'audio/mpeg','Content-Range':'bytes '+s+'-'+e+'/'+b.byteLength,'Content-Length':String(e-s+1),'Accept-Ranges':'bytes'}})}
+self.addEventListener('fetch',e=>{const r=e.request;if(r.method!='GET')return;const u=new URL(r.url);
+ if(u.origin==location.origin){
+  if(/\.mp3$/i.test(u.pathname)){e.respondWith((async()=>{const c=await caches.open(V);let m=await c.match(u.href);if(!m){try{const n=await fetch(u.href);if(n.status==200)c.put(u.href,n.clone());m=n}catch{return new Response('',{status:504})}}return r.headers.get('range')&&m.status==200?rango(r,m):m})());return}
+  e.respondWith(caches.match(r,{ignoreSearch:true}).then(m=>{const n=fetch(r).then(x=>{if(x.ok){const k=x.clone();caches.open(V).then(c=>c.put(r,k))}return x}).catch(()=>m||caches.match('index.html'));return m||n}));return}
+ if(u.hostname=='cdnjs.cloudflare.com'){e.respondWith(caches.match(r).then(m=>m||fetch(r).then(x=>{if(x.ok||x.type=='opaque'){const k=x.clone();caches.open(V).then(c=>c.put(r,k))}return x})))}});
